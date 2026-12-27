@@ -1,5 +1,9 @@
 # Pagefeedback
 
+Find out which pages visitors find helpful and why. The JavaScript widget works on static sites, including GitHub Pages. You can add it to your HTML without running any server-side code on that site.
+
+You can run your own Pagefeedback server for all your sites. The server is written in [Cip](https://github.com/svandragt/ciplang) and stores feedback in SQLite. [Try it locally](#run-a-local-example) or check the [hosting requirements](#hosting-requirements) for a live site.
+
 Register your website in the private dashboard, choose a question and paste the snippet into your page template. Visitors can vote immediately and add a reason. Changing the vote clears the reason. Paths can contain up to 4,096 characters. Use HTTPS or localhost. Editing works across reloads in the same tab when session storage is available.
 
 The dashboard compares the last 30 complete UTC days with the preceding 30. With fewer than 30 votes in the recent period, it compares the last three complete months with the preceding three. The current month still appears in the monthly totals. Individual feedback expires after 90 days. Monthly counts remain.
