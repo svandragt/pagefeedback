@@ -46,10 +46,11 @@ async function run(browser) {
   assert.equal(await page.inputValue('textarea'),'')
   assert.equal(sql("SELECT helpful||reason FROM votes WHERE path='/page.html'"),'1')
   await page.goto(home+'/dashboard/')
-  await page.getByText('/page.html',{exact:true}).click()
+  await page.getByText('All pages',{exact:true}).click()
+  await page.locator('details').getByRole('button',{name:'/page.html'}).click()
   await page.getByText('Helpful',{exact:true}).first().waitFor()
   await page.getByText('← All pages').click()
-  await page.getByText('Page ranking').waitFor()
+  await page.getByRole('heading',{name:'Page feedback'}).waitFor()
 
   await page.route('**/dashboard/api/data', async route => {
     const current = await (await route.fetch()).json()
@@ -57,12 +58,14 @@ async function run(browser) {
     await route.fulfill({json:{...current, sites:[current.sites[0],second]}})
   })
   await page.reload()
-  await page.getByText('/page.html',{exact:true}).click()
+  await page.getByText('All pages',{exact:true}).click()
+  await page.locator('details').getByRole('button',{name:'/page.html'}).click()
   await page.locator('nav select').selectOption('second')
   await page.getByText('No votes yet.').waitFor()
   assert.match(await page.inputValue('textarea'),/data-site="second"/)
   await page.locator('nav select').selectOption('1')
-  await page.getByText('/page.html',{exact:true}).waitFor()
+  await page.getByText('All pages',{exact:true}).click()
+  await page.locator('details').getByRole('button',{name:'/page.html'}).waitFor()
 }
 chromium.launch({executablePath:process.env.CHROME}).then(async browser=>{
   try { await run(browser) } finally { await browser.close() }

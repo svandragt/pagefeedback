@@ -15,6 +15,29 @@ th:first-child,td:first-child{text-align:left;overflow-wrap:anywhere}td button{p
 h1,h2{line-height:1.2;overflow-wrap:anywhere}h2{font-size:1.2rem;margin-top:0}p{overflow-wrap:anywhere}
 textarea{width:100%;font:14px monospace}small{color:#466263}article{padding:1em 0;border-top:1px solid #dde6e2}
 article p{white-space:pre-wrap;margin:.4em 0}meter{accent-color:#096862}
+.rankings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.leaders{margin:0;border-top:4px solid var(--accent)}
+.up{--accent:#087367;--tint:#e2f5ee}
+.down{--accent:#a43e27;--tint:#ffede5}
+.period span{white-space:nowrap}
+.leaders h2{margin-bottom:.2rem}
+.leaders p,.period{margin-top:0;color:#466263}
+.leaders th,.leaders td{padding:.7rem .35rem}
+.leaders th{font-size:.85rem;color:#466263}
+.leaders td strong{color:var(--accent);background:var(--tint);border-radius:.4rem;padding:.16rem .45rem}
+.leaders td:first-child,.leaders th:first-child{padding-left:0}
+.leaders td:last-child,.leaders th:last-child{padding-right:0}
+.leaders tr:last-child td{border:0}
+@media(max-width:1050px){.rankings{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){
+  main{width:94%;margin:1rem auto}
+  section,details{padding:1rem}
+  .leaders th,.leaders td{font-size:.82rem;padding:.6rem .2rem}
+  .leaders td strong{padding:.15rem .25rem}
+  .all-pages th,.all-pages td{padding:.5rem .2rem}
+  h1{font-size:1.6rem}
+  .period{font-size:.9rem}
+}
 </style>
 <body>
 <div id="dashboard"></div>

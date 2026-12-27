@@ -6,6 +6,8 @@ You can run your own Pagefeedback server for all your sites. The server is writt
 
 Register your website in the private dashboard, choose a question and paste the snippet into your page template. Visitors can vote immediately and add a reason. Changing the vote clears the reason. Paths can contain up to 4,096 characters. Use HTTPS or localhost. Editing works across reloads in the same tab when session storage is available.
 
+**What’s working** shows up to five pages with the biggest increases in upvotes. **What needs attention** does the same for downvotes. A page can appear in both lists. Until both periods are complete, the lists show current counts. Expand **All pages** to find any page with feedback.
+
 The dashboard compares the last 30 complete UTC days with the preceding 30. With fewer than 30 votes in the recent period, it compares the last three complete months with the preceding three. The current month still appears in the monthly totals. Individual feedback expires after 90 days. Monthly counts remain.
 
 ## Screenshots
@@ -14,7 +16,7 @@ These screenshots use sample feedback.
 
 ### Dashboard
 
-![The dashboard ranks pages by the increase in negative votes and shows recent comments.](docs/screenshots/dashboard.png)
+![The dashboard ranks increases in upvotes and downvotes side by side and shows recent feedback.](docs/screenshots/dashboard.png)
 
 ### Individual page feedback
 
@@ -66,7 +68,7 @@ Open [the dashboard](http://127.0.0.1:18733/dashboard/) and sign in as `owner` w
 
 ### 5. Check your first vote
 
-Open [the test page](http://127.0.0.1:18734/page.html), choose **Yes** or **No** and send a reason. Reload the dashboard. Look for your reason under **Recent comments** and select `/page.html` to see the vote. The ranking uses complete periods, so today's vote appears in the monthly totals first.
+Open [the test page](http://127.0.0.1:18734/page.html), choose **Yes** or **No** and send a reason. Reload the dashboard. Look for your reason under **Recent feedback**. Expand **All pages** and select `/page.html` to see the vote. The ranking uses complete periods, so today's vote appears in the monthly totals first.
 
 ### 6. Add the widget to your own site
 
@@ -127,6 +129,7 @@ npx --no-install playwright-core install chromium
 node tests/periods.mjs
 node tests/api.cjs
 node tests/browser.cjs
+node tests/rankings.cjs
 sqlite3 .local/votes.sqlite3 < tests/retention.sql
 ```
 

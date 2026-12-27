@@ -18,35 +18,79 @@
   }
 </script>
 
+{#snippet leaders(kind, title, label)}
+  <section class="leaders {kind}" aria-label={title}>
+    <h2>{title}</h2>
+    <p>{ranking.complete ? 'Biggest increases in' : 'Most'} {label.toLowerCase()}</p>
+    {#if ranking[kind].length}
+      <table>
+        <thead>
+          <tr>
+            <th>Page</th><th>Now</th>
+            {#if ranking.complete}<th>Previous</th><th>Change</th>{/if}
+            <th>Helpful</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each ranking[kind] as row}
+            <tr>
+              <td><button onclick={() => show(row.path)}>{row.path}</button></td>
+              <td>{row.current}</td>
+              {#if ranking.complete}
+                <td>{row.previous}</td><td><strong>+{row.delta}</strong></td>
+              {/if}
+              <td>{row.percent}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {:else}
+      <p>No pages {ranking.complete ? 'received more' : 'received'} {label.toLowerCase()} this period.</p>
+    {/if}
+  </section>
+{/snippet}
+
 {#if path}
   <button onclick={() => show('')}>← All pages</button>
 {/if}
-<h1>{path || 'Which pages need attention?'}</h1>
+<h1>{path || 'Page feedback'}</h1>
 {#if !path}
-  <section>
-    <h2>Page ranking</h2>
-    <p>From {ranking.mid} until {ranking.end}, compared with {ranking.start} until {ranking.mid}. End dates are excluded (UTC).</p>
-    {#if !ranking.complete}
-      <p>The site has incomplete history. Changes are hidden until both periods are available.</p>
+  <p class="period">
+    <span>{ranking.mid} to {ranking.end}</span>
+    {#if ranking.complete}
+      compared with <span>{ranking.start} to {ranking.mid}</span>
     {/if}
-    <table>
-      <thead><tr><th>Page</th><th>Down</th><th>Previous down</th><th>Change</th><th>Helpful</th></tr></thead>
-      <tbody>
-        {#each ranking.rows as row}
-          <tr>
-            <td><button onclick={() => show(row.path)}>{row.path}</button></td>
-            <td>{row.down}</td><td>{row.previous}</td><td>{row.delta ?? '—'}</td><td>{row.percent}</td>
-          </tr>
-        {:else}
-          <tr><td colspan="5">No votes yet.</td></tr>
-        {/each}
-      </tbody>
-    </table>
-  </section>
+    <small> · UTC, end dates excluded</small>
+  </p>
+  {#if !ranking.complete}
+    <p>There isn’t enough history to compare both periods yet. The rankings show current counts.</p>
+  {/if}
+  <div class="rankings">
+    {@render leaders('up', 'What’s working', 'Upvotes')}
+    {@render leaders('down', 'What needs attention', 'Downvotes')}
+  </div>
+  {#if ranking.rows.length}
+    <details class="all-pages">
+      <summary>All pages</summary>
+      <table>
+        <thead><tr><th>Page</th><th>Up</th><th>Down</th><th>Helpful</th></tr></thead>
+        <tbody>
+          {#each ranking.rows as row}
+            <tr>
+              <td><button onclick={() => show(row.path)}>{row.path}</button></td>
+              <td>{row.up}</td><td>{row.down}</td><td>{row.percent}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </details>
+  {:else}
+    <p>No votes yet.</p>
+  {/if}
 {/if}
 
 <section>
-  <h2>{path ? 'Feedback · last 90 days' : 'Recent comments'}</h2>
+  <h2>{path ? 'Feedback · last 90 days' : 'Recent feedback'}</h2>
   {#each entries as item}
     <article>
       <strong>{item.helpful ? 'Helpful' : 'Not helpful'}</strong>
