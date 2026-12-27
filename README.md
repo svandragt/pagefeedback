@@ -4,6 +4,22 @@ Register your website in the private dashboard, choose a question and paste the 
 
 The dashboard compares the last 30 complete UTC days with the preceding 30. With fewer than 30 votes in the recent period, it compares the last three complete months with the preceding three. The current month still appears in the monthly totals. Individual feedback expires after 90 days. Monthly counts remain.
 
+## Screenshots
+
+These screenshots use sample feedback.
+
+### Dashboard
+
+![The dashboard ranks pages by the increase in negative votes and shows recent comments.](docs/screenshots/dashboard.png)
+
+### Individual page feedback
+
+![The page view shows visitor feedback and monthly vote totals.](docs/screenshots/page-feedback.png)
+
+### Visitor widget
+
+![A visitor selects No and can add a reason below the voting buttons.](docs/screenshots/widget.png)
+
 ## Run a local example
 
 ### 1. Get the source and tools
