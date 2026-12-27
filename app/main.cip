@@ -1,0 +1,187 @@
+type Cutoff
+	public boundary: String
+
+
+type Registration
+	public origin: String
+	public question: String
+
+
+type Detail
+	public site: String
+	public path: String
+	public helpful: Integer
+	public reason: String
+	public created: String
+
+
+type Month
+	public site: String
+	public path: String
+	public month: String
+	public up: Integer
+	public down: Integer
+
+
+type Report
+	public questions: String[]
+	public sites: Site[]
+	public votes: Detail[]
+	public months: Month[]
+
+
+type Site
+	public id: String
+	public origin: String
+	public question: String
+	public installed: String
+
+
+type Key
+	public id: String
+
+
+type Vote
+	public path: String
+	public receipt: String
+	public helpful: Boolean
+	public reason: String
+
+
+type Entry
+	public site: String
+	public path: String
+	public receipt: String
+	public helpful: Integer
+	public reason: String
+
+
+type Saved
+	public saved: Boolean
+
+
+type Config
+	public question: String
+
+
+function questions() returns String[]
+	return ['Was this page helpful?', 'Did you find what you needed?', 'Was this clear?']
+
+
+function matches( request: http.Request, address: String ) returns Boolean
+	actual   := http.origin( request )
+	expected := http.parseOrigin( address )
+	if actual is Errors or actual is none or expected is Errors
+		return false
+	return actual == expected
+
+
+function score( helpful: Boolean ) returns Integer
+	if helpful
+		return 1
+	return 0
+
+
+resource Feedback
+	file: String
+
+	action refresh() returns Errors?
+		own db := try sqlite.open( file )
+		own tx := try db.begin()
+		try sqlite.execute( tx, 'CREATE TABLE IF NOT EXISTS sites (id TEXT PRIMARY KEY, origin TEXT NOT NULL UNIQUE, question TEXT NOT NULL, installed TEXT DEFAULT CURRENT_TIMESTAMP) STRICT' )
+		try sqlite.execute( tx, 'CREATE TABLE IF NOT EXISTS votes (site TEXT, path TEXT, receipt TEXT UNIQUE, helpful INTEGER, reason TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP) STRICT' )
+		try sqlite.execute( tx, 'CREATE TABLE IF NOT EXISTS archive (site TEXT, path TEXT, month TEXT, up INTEGER, down INTEGER, PRIMARY KEY(site,path,month)) STRICT' )
+		times  := try sqlite.query[Cutoff]( tx, 'SELECT datetime(''now'',''-90 days'') AS boundary' )
+		cutoff := try at( times, 0 )
+		try sqlite.execute( tx, 'INSERT INTO archive SELECT site,path,substr(created,1,7),sum(helpful),sum(1-helpful) FROM votes WHERE created <= :boundary GROUP BY site,path,substr(created,1,7) ON CONFLICT DO UPDATE SET up=up+excluded.up,down=down+excluded.down', cutoff )
+		try sqlite.execute( tx, 'DELETE FROM votes WHERE created <= :boundary', cutoff )
+		try tx.commit()
+
+	action dashboard( request: http.Request ) returns http.Response or Errors
+		own db := try sqlite.open( file )
+		own tx := try db.begin()
+		if request.path == '/dashboard/api/site' and request.method == 'POST'
+			address := try filesystem.readFile( 'dashboard-origin' )
+			if not matches( request, address )
+				return http.text( 'Forbidden', http.FORBIDDEN )
+			registration := json.parse[Registration]( request.body )
+			if registration is Errors
+				return http.text( 'Invalid site', http.BAD_REQUEST )
+			parsed := http.parseOrigin( registration.origin )
+			if parsed is Errors or registration.question not in questions()
+				return http.text( 'Invalid origin or question', http.BAD_REQUEST )
+			try sqlite.execute( tx, 'INSERT INTO sites(id,origin,question) SELECT CAST(coalesce(max(rowid),0)+1 AS TEXT),:origin,:question FROM sites WHERE true ON CONFLICT(origin) DO UPDATE SET question=:question', registration )
+			try tx.commit()
+			return http.text( 'Saved' )
+		if request.path == '/dashboard/api/data' and request.method == 'GET'
+			sites  := try sqlite.query[Site]( tx, 'SELECT id,origin,question,installed FROM sites ORDER BY rowid' )
+			votes  := try sqlite.query[Detail]( tx, 'SELECT site,path,helpful,reason,created FROM votes WHERE created>datetime(''now'',''-90 days'') ORDER BY created DESC,rowid DESC' )
+			months := try sqlite.query[Month]( tx, 'SELECT site,path,month,up,down FROM archive UNION ALL SELECT site,path,substr(created,1,7) AS month,sum(helpful) AS up,sum(1-helpful) AS down FROM votes GROUP BY site,path,substr(created,1,7)' )
+			report := Report
+				questions: questions()
+				sites:     sites
+				votes:     votes
+				months:    months
+			return http.json( report )
+		return http.text( 'Missing', http.NOT_FOUND )
+
+	action handle( request: http.Request ) returns http.Response or Errors
+		if request.path in ['/dashboard/api/site', '/dashboard/api/data']
+			return self.dashboard( request )
+		if request.path not in ['/v1/config', '/v1/vote', '/preflight']
+			return http.text( 'Missing', http.NOT_FOUND )
+		if request.path == '/preflight'
+			if request.method != 'GET'
+				return http.text( 'Forbidden', http.FORBIDDEN )
+		else
+			if request.method != 'POST'
+				return http.text( 'Forbidden', http.FORBIDDEN )
+		ids := http.queryValues( request, 'site' )
+		if count( ids ) != 1
+			return http.text( 'Forbidden', http.FORBIDDEN )
+		key := Key
+			id: try at( ids, 0 )
+		own db := try sqlite.open( file )
+		own tx := try db.begin()
+		rows := try sqlite.query[Site]( tx, 'SELECT id,origin,question,installed FROM sites WHERE id=:id', key )
+		for site in rows
+			if not matches( request, site.origin )
+				return http.text( 'Forbidden', http.FORBIDDEN )
+			if request.path != '/v1/vote'
+				config := Config
+					question: site.question
+				return http.json( config )
+			vote := json.parse[Vote]( request.body )
+			if vote is Errors
+				return http.text( 'Invalid vote', http.BAD_REQUEST )
+			entry := Entry
+				site:    site.id
+				path:    vote.path
+				receipt: vote.receipt
+				helpful: score( vote.helpful )
+				reason:  vote.reason
+			try sqlite.execute( tx, 'INSERT INTO votes(site,path,receipt,helpful,reason) SELECT :site,:path,:receipt,:helpful,:reason WHERE (:reason='''' OR EXISTS (SELECT 1 FROM votes WHERE receipt=:receipt)) AND length(:path)<=4096 AND :path LIKE ''/%'' AND instr(:path,''?'')=0 AND instr(:path,''#'')=0 AND length(:receipt)=36 AND length(CAST(:receipt AS BLOB))=36 AND instr(:receipt,char(0))=0 AND length(:reason)<=1000 AND instr(:reason,char(0))=0 AND instr(:path,char(0))=0 ON CONFLICT(receipt) DO UPDATE SET helpful=:helpful,reason=CASE WHEN helpful=:helpful AND :reason='''' THEN reason ELSE :reason END WHERE site=:site AND path=:path AND (helpful=:helpful OR :reason='''') AND created>datetime(''now'',''-90 days'')', entry )
+			changes := try sqlite.query[Change]( tx, 'SELECT changes() AS amount' )
+			change  := try at( changes, 0 )
+			if change.amount != 1
+				return http.text( 'Invalid edit', http.BAD_REQUEST )
+			try tx.commit()
+			result := Saved
+				saved: true
+			return http.json( result )
+		return http.text( 'Forbidden', http.FORBIDDEN )
+
+
+type Change
+	public amount: Integer
+
+
+action main() returns Errors?
+	own feedback := Feedback
+		file: 'votes.sqlite3'
+	try feedback.refresh()
+	own server := http.Server
+		port: 8733
+	own requests := server.connect( feedback, Feedback.handle )
+	own cleanup := server.everySeconds( 60, feedback, Feedback.refresh )
+	try server.serve()

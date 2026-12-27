@@ -1,0 +1,25 @@
+<!doctype html>
+<title>Cross-origin voting</title>
+<body>Pending
+<script type="module">
+const site = new URLSearchParams(location.search).get('site')
+const receipt = crypto.randomUUID()
+async function post(route, data) {
+  const response = await fetch('http://127.0.0.1:18733/v1/' + route + '?site=' + encodeURIComponent(site), {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(data)
+  })
+  if (!response.ok) throw Error(route + ' returned ' + response.status)
+  return response.json()
+}
+try {
+  if (!site) throw Error('Missing test site')
+  const config = await post('config', {})
+  if (!config.question) throw Error('Missing question')
+  const vote = await post('vote', {path: '/test', receipt, helpful: false, reason: ''})
+  if (!vote.saved) throw Error('Vote was not saved')
+  document.body.textContent = 'PASS'
+} catch (error) {
+  document.body.textContent = 'FAIL ' + error.message
+}
+</script>
