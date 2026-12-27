@@ -47,9 +47,10 @@ async function run() {
     check(['--database', value], 2, /--database/)
   }
   for (const args of [['--unknown'],['--help','--port','9000'],['--port'],['--database'],
-    ['--'], ['--help=false'], ['--port=9000'], ['--database=--file'], ['--port','80','--'],
+    ['--','extra'], ['--help=false'], ['--help=true'], ['--help','--'], ['--port=9000','--help'],
+    ['--port=000'], ['--port=65536'], ['--database='], ['--port=90','--port','91'],
     ['--database',''],['--database','--port'],['--port','9000','--port','9001'],
-    ['--database','a','--database','b'], ...['','08','0','-1','65536','1.5','1e3','abc'].map(value=>['--port',value])]) {
+    ['--database','a','--database','b'], ...['','0','-1','65536','1.5','1e3','abc'].map(value=>['--port',value])]) {
     check(args,2,/--/)
   }
   assert.deepEqual(fs.readdirSync(cwd),[])
@@ -87,8 +88,16 @@ async function run() {
     const report = await (await fetch(base+'/dashboard/api/data')).json()
     assert.equal(report.votes[0].path,'/test')
   })
+  await serve(['--port=0'+port,'--database=site votes.db','--'],port,async base=>{
+    const report = await (await fetch(base+'/dashboard/api/data')).json()
+    assert.equal(report.votes[0].path,'/test')
+  })
+  await serve(['--port','0'+port,'--database=--file'],port,async()=>{
+    assert.ok(fs.existsSync(path.join(cwd,'--file')))
+  })
   await serve(options,port,async()=>assert.ok(fs.existsSync(path.join(cwd,'votes.sqlite3'))))
   await serve(['--database','./--verbose'],8733,async()=>assert.ok(fs.existsSync(path.join(cwd,'--verbose'))))
+  await serve(['--'],8733,async()=>assert.ok(fs.existsSync(path.join(cwd,'votes.sqlite3'))))
   await serve([],8733,async base=>assert.equal((await fetch(base+'/dashboard/api/data')).status,200))
 }
 run().finally(()=>fs.rmSync(cwd,{recursive:true,force:true}))

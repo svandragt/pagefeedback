@@ -74,7 +74,9 @@ For a live site, first follow the [hosting requirements](#hosting-requirements).
 
 ## Configure the server
 
-The server listens on `127.0.0.1:8733` and opens `votes.sqlite3` by default. To change either setting, use `--port` or `--database`. Use a decimal port from 1 to 65535 without leading zeros.
+The server listens on `127.0.0.1:8733` and opens `votes.sqlite3` by default. To change either setting, use `--port` or `--database`. Use a decimal port from 1 to 65535. You can separate an option and its value with a space or `=`. For example, `--port=09000` and `--port 9000` select the same port.
+
+You can end the options with `--`. Pagefeedback rejects any arguments after it. Use `--help` on its own.
 
 To build a Linux executable from the project root, install Go 1.25 or later, a C compiler and the SQLite development headers. Use the Cip checkout from step 1.
 
@@ -99,7 +101,7 @@ With the interpreter, pass the same options after `--`. For example, from the pr
 (cd .local && "$CIPLANG_HOME/.venv/bin/cip" run ../app -- --port 9000 --database votes.sqlite3)
 ```
 
-To use a filename that starts with two hyphens, include its directory. For example, use `--database ./--votes`. The server rejects `--database --votes` before opening SQLite.
+To use a filename that starts with two hyphens, use `--database=--votes` or `--database ./--votes`. The server rejects `--database --votes` before opening SQLite.
 
 Use a file path in an existing directory. Pagefeedback rejects SQLite URIs starting with `file:` and the in-memory database name `:memory:`. A new filename creates an empty database. To keep your feedback, point to the existing file. Relative paths start in the working directory. The server always reads `dashboard-origin` from that directory, even when the database lives elsewhere.
 

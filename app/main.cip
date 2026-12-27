@@ -179,12 +179,11 @@ type Change
 type Options
 	public port: Positive   = 8733
 	public database: String = 'votes.sqlite3'
-	public help: Boolean    = false
 
 	where port <= 65535
 		'Expected a port from 1 to 65535.'
 
-	where database not in ['', ':memory:'] and not database.startsWith( 'file:' ) and not database.startsWith( '--' )
+	where database not in ['', ':memory:'] and not database.startsWith( 'file:' )
 		'Expected a database path.'
 
 
@@ -192,7 +191,6 @@ test 'defaults keep the original listener and database'
 	options := try cli.parse[Options]( [] )
 	assert options.port == 8733
 	assert options.database == 'votes.sqlite3'
-	assert not options.help
 
 
 test 'ports use decimal integers in the TCP port range'
@@ -210,39 +208,31 @@ test 'invalid database values fail during decoding'
 		assert result is Errors
 
 
-function hasValidSpelling( args: String[] ) returns Boolean
-	afterPort := false
-	for argument in args
-		if argument.startsWith( '--' ) and argument not in ['--port', '--database', '--help']
-			return false
-		if afterPort and argument.startsWith( '0' )
-			return false
-		afterPort = argument == '--port'
-	return true
-
-
 action help()
 	print( 'Usage: pagefeedback [options]' )
 	print( '' )
-	print( '  --help             Show this help and exit' )
+	print( '  --help             Show this help and exit. Use this flag alone.' )
 	print( '  --port PORT        Listen on 127.0.0.1, port 1 to 65535 (default: 8733)' )
 	print( '  --database PATH    Set the SQLite file (default: votes.sqlite3)' )
 	print( '' )
+	print( 'Use a space or = before a value. Leading zeros are decimal.' )
+	print( 'A final -- ends the options. Positional arguments are not supported.' )
 	print( 'Relative paths and dashboard-origin use the working directory.' )
 	print( 'Example: pagefeedback --port 9000 --database ./data/feedback.sqlite3' )
 
 
 action main( args: String[] ) returns ExitStatus or Errors
-	options := cli.parse[Options]( args )
-	if options is Errors or not hasValidSpelling( args )
-		print( 'Expected --port PORT or --database PATH. Run pagefeedback --help.' )
-		return cli.USAGE
-	if options.help
+	if '--help' in args
 		if count( args ) != 1
 			print( 'Use --help on its own.' )
 			return cli.USAGE
 		help()
 		return cli.SUCCESS
+
+	options := cli.parse[Options]( args )
+	if options is Errors
+		print( 'Expected --port PORT or --database PATH. Run pagefeedback --help.' )
+		return cli.USAGE
 
 	own feedback := Feedback
 		file: options.database
