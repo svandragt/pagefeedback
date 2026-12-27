@@ -141,4 +141,22 @@ After changing files in `dashboard/`, run `npm run build` and reload the dashboa
 
 ## Hosting requirements
 
-The example uses local test credentials and HTTP. Keep the Cip listener private. Use HTTPS and protect the whole dashboard including its APIs with Basic authentication. Set `dashboard-origin` to the exact public origin without a trailing newline in the server’s working directory. Preserve the browser Origin header, reject duplicates and restrict public routes to the widget and the two versioned endpoints. Configure rate limits and backup expiry before going live.
+The local example uses HTTP and test credentials. Before you go live, check the following settings on a test server.
+
+### Protect the dashboard
+
+Keep the Cip listener private. Use HTTPS and protect all of `/dashboard/`, including its APIs, with Basic authentication and new credentials. Check that an unauthenticated request to `/dashboard/api/data` returns HTTP 401.
+
+Set `dashboard-origin` to the exact public origin without a trailing newline in the server’s working directory. Preserve the browser’s `Origin` header and reject duplicate headers.
+
+Set a `Content-Security-Policy` header on dashboard responses. Allow scripts and API connections from the dashboard’s own origin. Include `frame-ancestors 'none'` to prevent other pages from framing the dashboard. The dashboard uses an inline stylesheet. If you restrict styles, include its SHA-256 hash in `style-src` and check the hash after every build. Sign in and check that the dashboard loads its styles and data.
+
+### Limit public requests
+
+Expose only `/widget.js`, `/v1/config` and `/v1/vote` without authentication. Set per-IP rate limits on the two API routes in your reverse proxy. Allow browser preflight requests (`OPTIONS`) separately. Check that excess requests return HTTP 429 and that a visitor on a registered site can still vote and add a reason.
+
+### Plan backup expiry and recovery
+
+Keep individual votes, reasons and edit receipts for at most 90 days from the vote date. A new database snapshot can already contain votes nearly 90 days old. Expiring snapshots after 90 days would keep those votes too long.
+
+Test a restore in a separate directory. Check that expired details are absent and that monthly totals match the original counts. If you back up only site settings and monthly totals, you lose recent comments and the ability to edit previous votes. Comparisons that use daily votes can be incomplete for up to 60 days after recovery.
