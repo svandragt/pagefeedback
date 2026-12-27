@@ -184,8 +184,15 @@ type Options
 	where port <= 65535
 		'Expected a port from 1 to 65535.'
 
-	where database != ''
+	where database not in ['', ':memory:'] and not database.startsWith( 'file:' ) and not database.startsWith( '--' )
 		'Expected a database path.'
+
+
+test 'defaults keep the original listener and database'
+	options := try cli.parse[Options]( [] )
+	assert options.port == 8733
+	assert options.database == 'votes.sqlite3'
+	assert not options.help
 
 
 test 'ports use decimal integers in the TCP port range'
@@ -197,7 +204,13 @@ test 'ports use decimal integers in the TCP port range'
 		assert result is Errors
 
 
-function usesSeparateValues( args: String[] ) returns Boolean
+test 'invalid database values fail during decoding'
+	for invalid in ['', ':memory:', 'file:example.db', '--unknown']
+		result := cli.parse[Options]( ['--database', invalid] )
+		assert result is Errors
+
+
+function hasValidSpelling( args: String[] ) returns Boolean
 	afterPort := false
 	for argument in args
 		if argument.startsWith( '--' ) and argument not in ['--port', '--database', '--help']
@@ -221,7 +234,7 @@ action help()
 
 action main( args: String[] ) returns ExitStatus or Errors
 	options := cli.parse[Options]( args )
-	if options is Errors or not usesSeparateValues( args )
+	if options is Errors or not hasValidSpelling( args )
 		print( 'Expected --port PORT or --database PATH. Run pagefeedback --help.' )
 		return cli.USAGE
 	if options.help

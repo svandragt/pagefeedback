@@ -101,7 +101,7 @@ With the interpreter, pass the same options after `--`. For example, from the pr
 
 To use a filename that starts with two hyphens, include its directory. For example, use `--database ./--votes`. The server rejects `--database --votes` before opening SQLite.
 
-Use an existing directory for the database. A new filename creates an empty database. To keep your feedback, point to the existing file. Relative paths start in the working directory. The server always reads `dashboard-origin` from that directory, even when the database lives elsewhere.
+Use a file path in an existing directory. Pagefeedback rejects SQLite URIs starting with `file:` and the in-memory database name `:memory:`. A new filename creates an empty database. To keep your feedback, point to the existing file. Relative paths start in the working directory. The server always reads `dashboard-origin` from that directory, even when the database lives elsewhere.
 
 If you change the port, update all three `proxy_pass` targets in your own copy of `tests/nginx.conf` and reload nginx. The local example and tests use the default port.
 

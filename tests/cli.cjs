@@ -43,7 +43,7 @@ async function run() {
   for (const term of ['--help','--port','--database','8733','votes.sqlite3','dashboard-origin','Example']) {
     assert.ok(help.includes(term), term)
   }
-  for (const value of ['--verbose', '--port=9000', '--']) {
+  for (const value of [':memory:', 'file:example.db', '--verbose', '--port=9000', '--']) {
     check(['--database', value], 2, /--database/)
   }
   for (const args of [['--unknown'],['--help','--port','9000'],['--port'],['--database'],
@@ -75,6 +75,14 @@ async function run() {
   })
   assert.ok(fs.existsSync(database))
   assert.ok(!fs.existsSync(path.join(cwd,'votes.sqlite3')))
+  const before = fs.readFileSync(database)
+  const files = fs.readdirSync(cwd)
+  for (const invalid of [['--port','0'], ['--port','-1'], ['--port','65536'],
+    ['--port','abc'], ['--port'], ['--unknown'], ['--help'], ['--database','other.db']]) {
+    check(['--database',database,...invalid], 2, /--/)
+    assert.deepEqual(fs.readdirSync(cwd),files)
+    assert.ok(before.equals(fs.readFileSync(database)), 'Invalid arguments changed the vote database')
+  }
   await serve(['--database','site votes.db',...options],port,async base=>{
     const report = await (await fetch(base+'/dashboard/api/data')).json()
     assert.equal(report.votes[0].path,'/test')
