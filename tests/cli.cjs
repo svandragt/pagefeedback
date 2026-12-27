@@ -47,6 +47,7 @@ async function run() {
     check(['--database', value], 2, /--database/)
   }
   for (const args of [['--unknown'],['--help','--port','9000'],['--port'],['--database'],
+    ['--'], ['--help=false'], ['--port=9000'], ['--database=--file'], ['--port','80','--'],
     ['--database',''],['--database','--port'],['--port','9000','--port','9001'],
     ['--database','a','--database','b'], ...['','08','0','-1','65536','1.5','1e3','abc'].map(value=>['--port',value])]) {
     check(args,2,/--/)
