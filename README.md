@@ -2,7 +2,11 @@
 
 Find out which pages visitors find helpful and why. The JavaScript widget works on static sites, including GitHub Pages. You can add it to your HTML without running any server-side code on that site.
 
-You can run your own Pagefeedback server for all your sites. The server is written in [Cip](https://github.com/svandragt/ciplang) and stores feedback in SQLite. [Try it locally](#run-a-local-example) or check the [hosting requirements](#hosting-requirements) for a live site.
+You can run one Pagefeedback server for all your sites. It stores feedback in SQLite.
+
+**[Download the latest release for Linux x86-64](https://github.com/svandragt/pagefeedback/releases/latest)** to run Pagefeedback without installing Cip. Choose the `.tar.gz` bundle for the server, dashboard and widget, or [download the server binary alone](https://github.com/svandragt/pagefeedback/releases/latest/download/pagefeedback-linux-amd64). The release includes setup instructions and SHA-256 checksums.
+
+The [server startup code](https://github.com/svandragt/pagefeedback/blob/v0.1.0/app/main.cip#L224-L245) shows how readable Cip can be.
 
 Register your website in the private dashboard, choose a question and paste the snippet into your page template. Visitors can vote immediately and add a reason. Changing the vote clears the reason. Paths can contain up to 4,096 characters. Use HTTPS or localhost. Editing works across reloads in the same tab when session storage is available.
 
@@ -27,6 +31,8 @@ These screenshots use sample feedback.
 ![A visitor selects No and can add a reason below the voting buttons.](docs/screenshots/widget.png)
 
 ## Run a local example
+
+If you downloaded the bundle, follow the [release instructions](https://github.com/svandragt/pagefeedback/releases/latest) and continue with [step 3](#3-start-the-local-proxy). To build from source, start with step 1. For a live site, check the [hosting requirements](#hosting-requirements).
 
 ### 1. Get the source and tools
 
