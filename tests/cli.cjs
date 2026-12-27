@@ -1,0 +1,85 @@
+const assert = require('node:assert/strict')
+const {spawn, spawnSync} = require('node:child_process')
+const {once} = require('node:events')
+const {createInterface} = require('node:readline')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const net = require('node:net')
+
+const [command, ...prefix] = process.argv.slice(2)
+const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pagefeedback-'))
+function check(args, status, message) {
+  const result = spawnSync(command, [...prefix, ...args], {cwd, encoding:'utf8', timeout:10000})
+  const output = result.stdout + result.stderr
+  assert.equal(result.status, status, output)
+  assert.match(output, message)
+  return output
+}
+
+async function serve(args, port, test) {
+  const child = spawn(command, [...prefix, ...args], {cwd, timeout:15000})
+  const closed = once(child, 'close')
+  const base = 'http://127.0.0.1:' + port
+  try {
+    const lines = createInterface({input: child.stderr})
+    let ready = false
+    for await (const line of lines) {
+      if (line === 'Listening on ' + base) {
+        ready = true
+        break
+      }
+    }
+    assert.ok(ready, 'Expected listener on ' + base)
+    await test(base)
+  } finally {
+    child.kill()
+    await closed
+  }
+}
+
+async function run() {
+  const help = check(['--help'],0,/Usage: pagefeedback/)
+  for (const term of ['--help','--port','--database','8733','votes.sqlite3','dashboard-origin','Example']) {
+    assert.ok(help.includes(term), term)
+  }
+  for (const value of ['--verbose', '--port=9000', '--']) {
+    check(['--database', value], 2, /--database/)
+  }
+  for (const args of [['--unknown'],['--help','--port','9000'],['--port'],['--database'],
+    ['--database',''],['--database','--port'],['--port','9000','--port','9001'],
+    ['--database','a','--database','b'], ...['','08','0','-1','65536','1.5','1e3','abc'].map(value=>['--port',value])]) {
+    check(args,2,/--/)
+  }
+  assert.deepEqual(fs.readdirSync(cwd),[])
+  check(['--database','missing/votes.db'],1,/database|sqlite|open/i)
+  const socket = net.createServer()
+  socket.listen(0,'127.0.0.1')
+  await once(socket,'listening')
+  const port = socket.address().port
+  const database = path.join(cwd,'site votes.db')
+  try {
+    check(['--port',String(port),'--database','busy.db'],1,/listen|bind|server/i)
+  } finally {
+    socket.close()
+    await once(socket,'close')
+  }
+  const options = ['--port',String(port)]
+  const origin = 'https://example.com'
+  fs.writeFileSync(path.join(cwd,'dashboard-origin'),origin)
+  const post = (url,body) => fetch(url,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)})
+  await serve([...options,'--database',database],port,async base=>{
+    assert.equal((await post(base+'/dashboard/api/site',{origin,question:'Was this page helpful?'})).status,200)
+    assert.equal((await post(base+'/v1/vote?site=1',{path:'/test',receipt:crypto.randomUUID(),helpful:true,reason:''})).status,200)
+  })
+  assert.ok(fs.existsSync(database))
+  assert.ok(!fs.existsSync(path.join(cwd,'votes.sqlite3')))
+  await serve(['--database','site votes.db',...options],port,async base=>{
+    const report = await (await fetch(base+'/dashboard/api/data')).json()
+    assert.equal(report.votes[0].path,'/test')
+  })
+  await serve(options,port,async()=>assert.ok(fs.existsSync(path.join(cwd,'votes.sqlite3'))))
+  await serve(['--database','./--verbose'],8733,async()=>assert.ok(fs.existsSync(path.join(cwd,'--verbose'))))
+  await serve([],8733,async base=>assert.equal((await fetch(base+'/dashboard/api/data')).status,200))
+}
+run().finally(()=>fs.rmSync(cwd,{recursive:true,force:true}))

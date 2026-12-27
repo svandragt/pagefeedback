@@ -176,12 +176,77 @@ type Change
 	public amount: Integer
 
 
-action main() returns Errors?
+function parsePort( text: String ) returns Positive?
+	number := json.parse[Positive]( text )
+	if number is Errors
+		return none
+	if number > 65535 or json.stringify( number ) != text
+		return none
+	return number
+
+
+test 'ports use decimal integers in the TCP port range'
+	minimum := parsePort( '1' )
+	assert minimum is not none
+	maximum := parsePort( '65535' )
+	assert maximum is not none
+	for invalid in ['0', '65536', ' 80', '1e3', '20.5', '']
+		result := parsePort( invalid )
+		assert result is none
+
+
+action help()
+	print( 'Usage: pagefeedback [options]' )
+	print( '' )
+	print( '  --help             Show this help and exit' )
+	print( '  --port PORT        Listen on 127.0.0.1, port 1 to 65535 (default: 8733)' )
+	print( '  --database PATH    Set the SQLite file (default: votes.sqlite3)' )
+	print( '' )
+	print( 'Relative paths and dashboard-origin use the working directory.' )
+	print( 'Example: pagefeedback --port 9000 --database ./data/feedback.sqlite3' )
+
+
+action main( args: String[] ) returns ExitStatus or Errors
+	portNumber    := 8733
+	database      := 'votes.sqlite3'
+	pending       := ''
+	seen: String[] = []
+	for argument in args
+		if argument == '--help' and count( args ) == 1
+			help()
+			return cli.SUCCESS
+		if pending == ''
+			if argument not in ['--port', '--database']
+				print( 'Unknown or misplaced option. Run pagefeedback --help.' )
+				return cli.USAGE
+			if argument in seen
+				print( 'Specify each option once. Run pagefeedback --help.' )
+				return cli.USAGE
+			seen    = append( seen, argument )
+			pending = argument
+		else
+			if pending == '--port'
+				number := parsePort( argument )
+				if number is none
+					print( 'Expected --port followed by a decimal integer from 1 to 65535.' )
+					return cli.USAGE
+				portNumber = number
+			else
+				if argument == '' or argument.startsWith( '--' )
+					print( 'Expected a file path after --database.' )
+					return cli.USAGE
+				database = argument
+			pending = ''
+	if pending != ''
+		print( 'Missing option value. Run pagefeedback --help.' )
+		return cli.USAGE
+
 	own feedback := Feedback
-		file: 'votes.sqlite3'
+		file: database
 	try feedback.refresh()
 	own server := http.Server
-		port: 8733
+		port: portNumber
 	own requests := server.connect( feedback, Feedback.handle )
 	own cleanup := server.everySeconds( 60, feedback, Feedback.refresh )
 	try server.serve()
+	return cli.SUCCESS

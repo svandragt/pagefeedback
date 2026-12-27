@@ -6,9 +6,22 @@ The dashboard compares the last 30 complete UTC days with the preceding 30. With
 
 ## Run a local example
 
-Use the [Ciplang](https://github.com/svandragt/ciplang) revision in `.cip-version`. Set `CIPLANG_HOME` to its checkout and run `uv sync --project "$CIPLANG_HOME" --locked`. You also need nginx, OpenSSL and SQLite. Use a disposable checkout for tests. The tests change the local database.
+### 1. Get the source and tools
 
-Use Node 24 or 26 and npm to build the dashboard. From the project root, run the following commands to build it and start the application.
+You need access to both repositories to build from source. On Linux, install Git, uv, Python 3.12 or later, Node.js 24 or 26, npm, nginx, OpenSSL and SQLite. Use a separate checkout for the example because the tests change its database.
+
+```sh
+git clone https://github.com/svandragt/pagefeedback.git
+cd pagefeedback
+git clone https://github.com/svandragt/ciplang.git ../ciplang
+export CIPLANG_HOME="$(cd ../ciplang && pwd)"
+git -C "$CIPLANG_HOME" checkout --detach "$(cat .cip-version)"
+uv sync --project "$CIPLANG_HOME" --locked
+```
+
+### 2. Build the dashboard and start the server
+
+Run these commands from the Pagefeedback directory. Keep this terminal open.
 
 ```sh
 npm ci
@@ -19,17 +32,73 @@ printf 'owner:%s\n' "$(openssl passwd -apr1 local-test)" > .local/passwd
 (cd .local && "$CIPLANG_HOME/.venv/bin/cip" run ../app)
 ```
 
-In a second terminal, start the local test proxy.
+### 3. Start the local proxy
+
+When the server prints `Listening on http://127.0.0.1:8733`, open a second terminal in the Pagefeedback directory and start nginx.
 
 ```sh
 nginx -e stderr -p "$PWD/.local/" -c "$PWD/tests/nginx.conf"
 ```
 
-Open [the dashboard](http://127.0.0.1:18733/dashboard/) with username `owner` and password `local-test`. Register `http://127.0.0.1:18734` first so it gets site ID 1. Open [the test page](http://127.0.0.1:18734/page.html) and vote. Reload the dashboard to see new feedback.
+### 4. Register the test site
+
+Open [the dashboard](http://127.0.0.1:18733/dashboard/) and sign in as `owner` with password `local-test`. Enter `http://127.0.0.1:18734`, choose a question and select **Save site**. Register this site first because the example page uses site ID 1.
+
+### 5. Check your first vote
+
+Open [the test page](http://127.0.0.1:18734/page.html), choose **Yes** or **No** and send a reason. Reload the dashboard. Look for your reason under **Recent comments** and select `/page.html` to see the vote. The ranking uses complete periods, so today's vote appears in the monthly totals first.
+
+### 6. Add the widget to your own site
+
+For a live site, first follow the [hosting requirements](#hosting-requirements). Register the site's HTTPS origin, such as `https://example.com`, in your live dashboard. Copy the snippet under **Add feedback to your template** and paste it where the question should appear. This also works on static HTML pages.
+
+## Configure the server
+
+The server listens on `127.0.0.1:8733` and opens `votes.sqlite3` by default. To change either setting, use `--port` or `--database`. Use a decimal port from 1 to 65535 without leading zeros.
+
+To build a Linux executable from the project root, install Go 1.25 or later, a C compiler and the SQLite development headers. Use the Cip checkout from step 1.
+
+```sh
+"$CIPLANG_HOME/.venv/bin/cip" build --sqlite app/main.cip -o .local/pagefeedback
+```
+
+Run the binary from the directory containing `dashboard-origin`. It needs the SQLite runtime. You do not need Cip on the host running the binary. The proxy serves the built dashboard and widget from `public/`.
+
+From the project root, open a new terminal for this example.
+
+```sh
+cd .local
+./pagefeedback --help
+mkdir -p data
+./pagefeedback --port 9000 --database ./data/feedback.sqlite3
+```
+
+With the interpreter, pass the same options after `--`. For example, from the project root, run the following command after stopping the example server.
+
+```sh
+(cd .local && "$CIPLANG_HOME/.venv/bin/cip" run ../app -- --port 9000 --database votes.sqlite3)
+```
+
+To use a filename that starts with two hyphens, include its directory. For example, use `--database ./--votes`. The server rejects `--database --votes` before opening SQLite.
+
+Use an existing directory for the database. A new filename creates an empty database. To keep your feedback, point to the existing file. Relative paths start in the working directory. The server always reads `dashboard-origin` from that directory, even when the database lives elsewhere.
+
+If you change the port, update all three `proxy_pass` targets in your own copy of `tests/nginx.conf` and reload nginx. The local example and tests use the default port.
 
 ## Check the example
 
-Use Playwright Core with Chromium. Set `CHROME` to your Chromium executable if you use a separate installation.
+### Test the command line
+
+Stop the example server so port 8733 is free. From the project root, run the first command to test the interpreter. Run the second after building the Linux executable. Each test uses a temporary database.
+
+```sh
+node tests/cli.cjs "$CIPLANG_HOME/.venv/bin/cip" run "$PWD/app" --
+node tests/cli.cjs "$PWD/.local/pagefeedback"
+```
+
+### Test the dashboard and widget
+
+Restart the example server with its default settings. Use Playwright Core with Chromium. Set `CHROME` to your Chromium executable if you use a separate installation.
 
 ```sh
 npx --no-install playwright-core install chromium
@@ -47,4 +116,4 @@ After changing files in `dashboard/`, run `npm run build` and reload the dashboa
 
 ## Hosting requirements
 
-The example uses local test credentials and HTTP. Keep the Cip listener private. Use HTTPS and protect the whole dashboard including its APIs with Basic authentication. Set `dashboard-origin` to the exact public origin without a trailing newline in the directory that holds `votes.sqlite3`. Preserve the browser Origin header, reject duplicates and restrict public routes to the widget and the two versioned endpoints. Configure rate limits and backup expiry before going live.
+The example uses local test credentials and HTTP. Keep the Cip listener private. Use HTTPS and protect the whole dashboard including its APIs with Basic authentication. Set `dashboard-origin` to the exact public origin without a trailing newline in the server’s working directory. Preserve the browser Origin header, reject duplicates and restrict public routes to the widget and the two versioned endpoints. Configure rate limits and backup expiry before going live.
