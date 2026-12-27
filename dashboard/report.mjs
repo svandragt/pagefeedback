@@ -31,3 +31,22 @@ export function rank(votes, months, installed, now = new Date()) {
   rows.sort((a,b)=> b.delta-a.delta || b.down-a.down || a.path.localeCompare(b.path))
   return {rows, start, mid, end, complete}
 }
+
+export function monthlyTotals(months, installed, now = new Date()) {
+  const totals = new Map()
+  for (const {month, up, down} of months) {
+    const row = totals.get(month) ?? {month, up: 0, down: 0}
+    row.up += up
+    row.down += down
+    totals.set(month, row)
+  }
+  const rows = []
+  const cursor = new Date(now)
+  cursor.setUTCDate(1)
+  while (cursor.toISOString().slice(0, 7) >= installed.slice(0, 7)) {
+    const month = cursor.toISOString().slice(0, 7)
+    rows.push(totals.get(month) ?? {month, up: 0, down: 0})
+    cursor.setUTCMonth(cursor.getUTCMonth() - 1)
+  }
+  return rows
+}

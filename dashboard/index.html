@@ -16,15 +16,8 @@ h1,h2{line-height:1.2;overflow-wrap:anywhere}h2{font-size:1.2rem;margin-top:0}p{
 textarea{width:100%;font:14px monospace}small{color:#466263}article{padding:1em 0;border-top:1px solid #dde6e2}
 article p{white-space:pre-wrap;margin:.4em 0}meter{accent-color:#096862}
 </style>
-<header>Pagefeedback</header>
-<main>
-<details id="setup" open><summary>Register a site or change its question</summary>
-<form><label>Website origin<input type="url" placeholder="https://example.com" required></label>
-<label>Question<select></select></label>
-<button>Save site</button></form></details>
-<p role="alert"></p>
-<nav><label>Site<select id="sites"></select></label></nav>
-<div id="report"></div>
-</main>
-<script type="module" src="./dashboard.mjs"></script>
+<body>
+<div id="dashboard"></div>
+<script type="module" src="./main.js"></script>
+</body>
 </html>
