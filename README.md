@@ -128,6 +128,7 @@ Restart the example server with its default settings. Use Playwright Core with C
 npx --no-install playwright-core install chromium
 node tests/periods.mjs
 node tests/api.cjs
+node tests/homepage.cjs
 node tests/browser.cjs
 node tests/rankings.cjs
 sqlite3 .local/votes.sqlite3 < tests/retention.sql
@@ -153,7 +154,7 @@ Set a `Content-Security-Policy` header on dashboard responses. Allow scripts and
 
 ### Limit public requests
 
-Expose only `/widget.js`, `/v1/config` and `/v1/vote` without authentication. Set per-IP rate limits on the two API routes in your reverse proxy. Allow browser preflight requests (`OPTIONS`) separately. Check that excess requests return HTTP 429 and that a visitor on a registered site can still vote and add a reason.
+Serve `public/index.html` at `/`. Expose only `/`, `/widget.js`, `/v1/config` and `/v1/vote` without authentication. Set per-IP rate limits on the two API routes in your reverse proxy. Allow browser preflight requests (`OPTIONS`) separately. Check that excess requests return HTTP 429 and that a visitor on a registered site can still vote and add a reason.
 
 ### Plan backup expiry and recovery
 
