@@ -32,33 +32,13 @@ These screenshots use sample feedback.
 
 ## Run a local example
 
-If you downloaded the bundle, follow the [release instructions](https://github.com/svandragt/pagefeedback/releases/latest) and continue with [step 3](#3-start-the-local-proxy). To build from source, start with step 1. For a live site, check the [hosting requirements](#hosting-requirements).
+### 1. Download the bundle
 
-### 1. Get the source and tools
+Download the Linux x86-64 archive and `SHA256SUMS` from the [latest release](https://github.com/svandragt/pagefeedback/releases/latest). To build from source instead, follow the [development guide](docs/development.md).
 
-You need access to both repositories to build from source. On Linux, install Git, uv, Python 3.12 or later, Node.js 24 or 26, npm, nginx, OpenSSL and SQLite. Use a separate checkout for the example because the tests change its database.
+### 2. Start the server
 
-```sh
-git clone https://github.com/svandragt/pagefeedback.git
-cd pagefeedback
-git clone https://github.com/svandragt/ciplang.git ../ciplang
-export CIPLANG_HOME="$(cd ../ciplang && pwd)"
-git -C "$CIPLANG_HOME" checkout --detach "$(cat .cip-version)"
-uv sync --project "$CIPLANG_HOME" --locked
-```
-
-### 2. Build the dashboard and start the server
-
-Run these commands from the Pagefeedback directory. Keep this terminal open.
-
-```sh
-npm ci
-npm run build
-mkdir -p .local/logs
-printf http://127.0.0.1:18733 > .local/dashboard-origin
-printf 'owner:%s\n' "$(openssl passwd -apr1 local-test)" > .local/passwd
-(cd .local && "$CIPLANG_HOME/.venv/bin/cip" run ../app)
-```
+Follow the installation commands on the release page to verify and unpack the archive, create the local test credentials and start Pagefeedback. Leave the server running.
 
 ### 3. Start the local proxy
 
@@ -84,67 +64,16 @@ For a live site, first follow the [hosting requirements](#hosting-requirements).
 
 The server listens on `127.0.0.1:8733` and opens `votes.sqlite3` by default. To change either setting, use `--port` or `--database`. Use a decimal port from 1 to 65535. You can separate an option and its value with a space or `=`. For example, `--port=09000` and `--port 9000` select the same port.
 
-You can end the options with `--`. Pagefeedback rejects any arguments after it. Use `--help` on its own.
-
-To build a Linux executable from the project root, install Go 1.25 or later, a C compiler and the SQLite development headers. Use the Cip checkout from step 1.
+Run these commands from the unpacked bundle after stopping the example server.
 
 ```sh
-"$CIPLANG_HOME/.venv/bin/cip" build --sqlite app/main.cip -o .local/pagefeedback
-```
-
-Run the binary from the directory containing `dashboard-origin`. It needs the SQLite runtime. You do not need Cip on the host running the binary. The proxy serves the built dashboard and widget from `public/`.
-
-From the project root, open a new terminal for this example.
-
-```sh
-cd .local
 ./pagefeedback --help
-mkdir -p data
-./pagefeedback --port 9000 --database ./data/feedback.sqlite3
+(cd .local && ../pagefeedback --port 9000 --database votes.sqlite3)
 ```
-
-With the interpreter, pass the same options after `--`. For example, from the project root, run the following command after stopping the example server.
-
-```sh
-(cd .local && "$CIPLANG_HOME/.venv/bin/cip" run ../app -- --port 9000 --database votes.sqlite3)
-```
-
-To use a filename that starts with two hyphens, use `--database=--votes` or `--database ./--votes`. The server rejects `--database --votes` before opening SQLite.
 
 Use a file path in an existing directory. Pagefeedback rejects SQLite URIs starting with `file:` and the in-memory database name `:memory:`. A new filename creates an empty database. To keep your feedback, point to the existing file. Relative paths start in the working directory. The server always reads `dashboard-origin` from that directory, even when the database lives elsewhere.
 
 If you change the port, update all three `proxy_pass` targets in your own copy of `tests/nginx.conf` and reload nginx. The local example and tests use the default port.
-
-## Check the example
-
-### Test the command line
-
-Stop the example server so port 8733 is free. From the project root, run the first command to test the interpreter. Run the second after building the Linux executable. Each test uses a temporary database.
-
-```sh
-node tests/cli.cjs "$CIPLANG_HOME/.venv/bin/cip" run "$PWD/app" --
-node tests/cli.cjs "$PWD/.local/pagefeedback"
-```
-
-### Test the dashboard and widget
-
-Restart the example server with its default settings. Use Playwright Core with Chromium. Set `CHROME` to your Chromium executable if you use a separate installation.
-
-```sh
-npx --no-install playwright-core install chromium
-node tests/periods.mjs
-node tests/api.cjs
-node tests/homepage.cjs
-node tests/browser.cjs
-node tests/rankings.cjs
-sqlite3 .local/votes.sqlite3 < tests/retention.sql
-```
-
-Restart the application twice. Run `node tests/retention.cjs` after each restart to check that expired votes count once.
-
-## Rebuild the dashboard
-
-After changing files in `dashboard/`, run `npm run build` and reload the dashboard. Include the generated `public/dashboard/` directory when you deploy. The widget runs separately from the dashboard.
 
 ## Hosting requirements
 

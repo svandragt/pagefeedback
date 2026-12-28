@@ -7,6 +7,10 @@ const os = require('node:os')
 const path = require('node:path')
 const net = require('node:net')
 
+const revision = fs.readFileSync(path.join(__dirname, '../.cip-version'), 'utf8').trim()
+const project = fs.readFileSync(path.join(__dirname, '../app/cip.toml'), 'utf8')
+assert.equal(project.match(/^revision\s*=\s*"([a-f0-9]+)"/m)?.[1], revision)
+
 const [command, ...prefix] = process.argv.slice(2)
 const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pagefeedback-'))
 function check(args, status, message) {

@@ -1,0 +1,8 @@
+[project]
+name = "pagefeedback"
+
+[toolchain]
+revision = "c0674e6c2b160cddd9dbd890aa8440bdfb868729"
+
+[build]
+sqlite = true
