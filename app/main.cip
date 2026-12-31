@@ -65,7 +65,7 @@ type Config
 
 
 function questions() returns String[]
-	return ['Was this page helpful?', 'Did you find what you needed?', 'Was this clear?']
+	return ['Was this page helpful?', 'Did you find what you needed?', 'Was this clear?', 'Was this useful to you?']
 
 
 function matches( request: http.Request, address: String ) returns Boolean

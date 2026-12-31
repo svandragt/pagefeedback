@@ -60,6 +60,20 @@ Open [the test page](http://127.0.0.1:18734/page.html), choose **Yes** or **No**
 
 For a live site, first follow the [hosting requirements](#hosting-requirements). Register the site's HTTPS origin, such as `https://example.com`, in your live dashboard. Copy the snippet under **Add feedback to your template** and paste it where the question should appear. This also works on static HTML pages.
 
+### Customise an embed
+
+Choose a default question in the dashboard. **Was this useful to you?** works for feedback about a service. To use different wording on one embed, add `data-question` with up to 200 characters of plain text. Blank or longer values use the dashboard question.
+
+For a private page, set a fixed `data-path` label and add `referrerpolicy="no-referrer"` to the script tag. Use a literal label such as `/digest/:token` for every digest page. Keep private tokens out of the label. Only enable the embed once you have verified that the served widget supports `data-path`. Older scripts use the actual pathname.
+
+```html
+<script defer src="https://feedback.example.com/widget.js" data-site="1"
+        data-path="/digest/:token" data-question="Is this service useful to you?"
+        referrerpolicy="no-referrer"></script>
+```
+
+Labels must start with `/` and contain at most 4,096 characters. Query strings, fragments and null characters are invalid. An invalid label disables the widget. Without `data-path`, the widget uses the page pathname. Embeds on the same origin with the same script URL, site and label share one vote per browser tab. Changes to the question leave previous votes grouped under that same label.
+
 ## Configure the server
 
 The server listens on `127.0.0.1:8733` and opens `votes.sqlite3` by default. To change either setting, use `--port` or `--database`. Use a decimal port from 1 to 65535. You can separate an option and its value with a space or `=`. For example, `--port=09000` and `--port 9000` select the same port.
