@@ -71,13 +71,42 @@ async function run() {
     await once(socket,'close')
   }
   const options = ['--port',String(port)]
-  const origin = 'https://example.com'
+  const origin = 'https://dailyfeed.vandragt.com'
+  const register = ['register-site','--origin',origin,'--database',database]
+  const defaultQuestion = 'Was this page helpful?'
+  const updatedQuestion = 'Was this clear?'
+  const siteId = check(register,0,/^\d+\r?\n$/).trim()
+  assert.equal(check(register,0,/^\d+\r?\n$/).trim(),siteId)
+  const filesAfterRegister = fs.readdirSync(cwd)
+  const registrationBefore = fs.readFileSync(database)
+  for (const args of [
+    ['register-site','--database',database],
+    [...register,'--question',''],
+    [...register,'--question='],
+    [...register,'--question','Unsupported question'],
+    [...register,'--port',String(port)],
+    ['register-site','--origin','https://example.com/path','--database','invalid.db'],
+  ]) {
+    check(args,2,/origin|question|usage/i)
+    assert.deepEqual(fs.readdirSync(cwd),filesAfterRegister)
+    assert.ok(registrationBefore.equals(fs.readFileSync(database)))
+  }
+  check(['register-site','--origin',origin,'--database','missing/votes.db'],1,/database|sqlite|open/i)
+  check(['register-site','--origin','https://default.example'],0,/^\d+\r?\n$/)
+  assert.ok(fs.existsSync(path.join(cwd,'votes.sqlite3')))
+  fs.rmSync(path.join(cwd,'votes.sqlite3'))
+  for (const term of ['register-site','--origin','--question']) assert.ok(help.includes(term), term)
   fs.writeFileSync(path.join(cwd,'dashboard-origin'),origin)
   const post = (url,body) => fetch(url,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)})
   await serve([...options,'--database',database],port,async base=>{
-    assert.equal((await post(base+'/dashboard/api/site',{origin,question:'Was this page helpful?'})).status,200)
-    assert.equal((await post(base+'/v1/vote?site=1',{path:'/test',receipt:crypto.randomUUID(),helpful:true,reason:''})).status,200)
+    const config = await post(base+'/v1/config?site='+siteId,{})
+    assert.equal(config.status,200)
+    assert.equal((await config.json()).question,defaultQuestion)
+    assert.equal((await post(base+'/v1/vote?site='+siteId,{path:'/test',receipt:crypto.randomUUID(),helpful:true,reason:''})).status,200)
+    assert.equal((await post(base+'/dashboard/api/site',{origin,question:defaultQuestion})).status,200)
   })
+  assert.equal(check([...register,'--question',updatedQuestion],0,/^\d+\r?\n$/).trim(),siteId)
+  assert.equal(check(register,0,/^\d+\r?\n$/).trim(),siteId)
   assert.ok(fs.existsSync(database))
   assert.ok(!fs.existsSync(path.join(cwd,'votes.sqlite3')))
   const before = fs.readFileSync(database)
@@ -90,6 +119,8 @@ async function run() {
   }
   await serve(['--database','site votes.db',...options],port,async base=>{
     const report = await (await fetch(base+'/dashboard/api/data')).json()
+    assert.deepEqual(report.sites.map(({id,question})=>({id,question})),[{id:siteId,question:updatedQuestion}])
+    assert.equal(report.votes[0].site,siteId)
     assert.equal(report.votes[0].path,'/test')
   })
   await serve(['--port=0'+port,'--database=site votes.db','--'],port,async base=>{
