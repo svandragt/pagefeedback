@@ -78,9 +78,9 @@ function questions() returns String[]
 	return ['Was this page helpful?', 'Did you find what you needed?', 'Was this clear?', 'Was this useful to you?']
 
 
-function validRegistration( origin: String, question: String ) returns Boolean
+function validRegistration( origin: String, question: String? ) returns Boolean
 	parsed := http.parseOrigin( origin )
-	return parsed is not Errors and question in questions()
+	return parsed is not Errors and ( question is none or question in questions() )
 
 
 function matches( request: http.Request, address: String ) returns Boolean
@@ -255,8 +255,8 @@ type Options
 
 type RegisterOptions
 	public origin: String
-	public question: String = ''
-	public database: String = 'votes.sqlite3'
+	public question: String? = none
+	public database: String  = 'votes.sqlite3'
 
 	where database not in ['', ':memory:'] and not database.startsWith( 'file:' )
 		'Expected a database path.'
@@ -281,6 +281,15 @@ test 'invalid database values fail during decoding'
 	for invalid in ['', ':memory:', 'file:example.db', '--unknown']
 		result := cli.parse[Options]( ['--database', invalid] )
 		assert result is Errors
+
+
+test 'registration options distinguish omitted and empty questions'
+	omitted         := try cli.parse[RegisterOptions]( ['--origin', 'https://example.com'] )
+	empty           := try cli.parse[RegisterOptions]( ['--origin', 'https://example.com', '--question='] )
+	omittedQuestion := omitted.question
+	emptyQuestion   := empty.question
+	assert omittedQuestion is none
+	assert emptyQuestion is not none and emptyQuestion == ''
 
 
 action help()
@@ -312,15 +321,16 @@ action registerSite( args: String[] ) returns ExitStatus or Errors
 		return cli.USAGE
 
 	question := options.question
-	if question == '' and '--question' not in args and '--question=' not in args
-		question = try at( questions(), 0 )
 	if not validRegistration( options.origin, question )
 		print( 'Invalid origin or question. Use a website origin and a dashboard question preset.' )
 		return cli.USAGE
 
+	storedQuestion := ''
+	if question is not none
+		storedQuestion = question
 	registration := Registration
 		origin:   options.origin
-		question: options.question
+		question: storedQuestion
 	id := try updateDatabase( options.database, registration )
 	print( id )
 	return cli.SUCCESS
