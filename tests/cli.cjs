@@ -77,6 +77,8 @@ async function run() {
   const updatedQuestion = 'Was this clear?'
   const siteId = check(register,0,/^\d+\r?\n$/).trim()
   assert.equal(check(register,0,/^\d+\r?\n$/).trim(),siteId)
+  const equivalentOrigin = ['register-site','--origin','https://DAILYFEED.VANDRAGT.COM:443','--database',database]
+  assert.equal(check(equivalentOrigin,0,/^\d+\r?\n$/).trim(),siteId)
   const filesAfterRegister = fs.readdirSync(cwd)
   const registrationBefore = fs.readFileSync(database)
   for (const args of [
@@ -95,7 +97,9 @@ async function run() {
   check(['register-site','--origin','https://default.example'],0,/^\d+\r?\n$/)
   assert.ok(fs.existsSync(path.join(cwd,'votes.sqlite3')))
   fs.rmSync(path.join(cwd,'votes.sqlite3'))
-  for (const term of ['register-site','--origin','--question']) assert.ok(help.includes(term), term)
+  assert.ok(help.includes('register-site'))
+  const registerHelp = check(['register-site','--help'],0,/Usage: pagefeedback register-site/)
+  for (const term of ['--origin','--question','--database']) assert.ok(registerHelp.includes(term), term)
   fs.writeFileSync(path.join(cwd,'dashboard-origin'),origin)
   const post = (url,body) => fetch(url,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)})
   await serve([...options,'--database',database],port,async base=>{

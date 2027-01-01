@@ -97,22 +97,43 @@ function score( helpful: Boolean ) returns Integer
 	return 0
 
 
-action prepareSites( file: String, registration: Registration? ) returns String or Errors
+function existingOrigin( origin: String, sites: SiteOrigin[] ) returns String
+	parsed := http.parseOrigin( origin )
+	if parsed is Errors
+		return origin
+	for site in sites
+		candidate := http.parseOrigin( site.origin )
+		if candidate is not Errors and candidate == parsed
+			return site.origin
+	return origin
+
+
+action updateDatabase( file: String, registration: Registration? ) returns String or Errors
 	own db := try sqlite.open( file )
 	own tx := try db.begin()
 	try sqlite.execute( tx, 'CREATE TABLE IF NOT EXISTS sites (id TEXT PRIMARY KEY, origin TEXT NOT NULL UNIQUE, question TEXT NOT NULL, installed TEXT DEFAULT CURRENT_TIMESTAMP) STRICT' )
 	id := ''
 	if registration is not none
+		requested := SiteOrigin
+			origin: registration.origin
+		sites  := try sqlite.query[SiteOrigin]( tx, 'SELECT origin FROM sites ORDER BY (origin=:origin) DESC,rowid', requested )
+		origin := SiteOrigin
+			origin: existingOrigin( registration.origin, sites )
 		values := SiteWrite
-			origin:   registration.origin
+			origin:   origin.origin
 			question: registration.question
 			fallback: try at( questions(), 0 )
 		try sqlite.execute( tx, 'INSERT INTO sites(id,origin,question) SELECT CAST(coalesce(max(rowid),0)+1 AS TEXT),:origin,coalesce(nullif(:question,''''),:fallback) FROM sites WHERE true ON CONFLICT(origin) DO UPDATE SET question=coalesce(nullif(:question,''''),sites.question)', values )
-		origin := SiteOrigin
-			origin: registration.origin
 		rows := try sqlite.query[Key]( tx, 'SELECT id FROM sites WHERE origin=:origin', origin )
 		site := try at( rows, 0 )
 		id    = site.id
+	else
+		try sqlite.execute( tx, 'CREATE TABLE IF NOT EXISTS votes (site TEXT, path TEXT, receipt TEXT UNIQUE, helpful INTEGER, reason TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP) STRICT' )
+		try sqlite.execute( tx, 'CREATE TABLE IF NOT EXISTS archive (site TEXT, path TEXT, month TEXT, up INTEGER, down INTEGER, PRIMARY KEY(site,path,month)) STRICT' )
+		times  := try sqlite.query[Cutoff]( tx, 'SELECT datetime(''now'',''-90 days'') AS boundary' )
+		cutoff := try at( times, 0 )
+		try sqlite.execute( tx, 'INSERT INTO archive SELECT site,path,substr(created,1,7),sum(helpful),sum(1-helpful) FROM votes WHERE created <= :boundary GROUP BY site,path,substr(created,1,7) ON CONFLICT DO UPDATE SET up=up+excluded.up,down=down+excluded.down', cutoff )
+		try sqlite.execute( tx, 'DELETE FROM votes WHERE created <= :boundary', cutoff )
 	try tx.commit()
 	return id
 
@@ -121,15 +142,9 @@ resource Feedback
 	file: String
 
 	action refresh() returns Errors?
-		own db := try sqlite.open( file )
-		own tx := try db.begin()
-		try sqlite.execute( tx, 'CREATE TABLE IF NOT EXISTS votes (site TEXT, path TEXT, receipt TEXT UNIQUE, helpful INTEGER, reason TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP) STRICT' )
-		try sqlite.execute( tx, 'CREATE TABLE IF NOT EXISTS archive (site TEXT, path TEXT, month TEXT, up INTEGER, down INTEGER, PRIMARY KEY(site,path,month)) STRICT' )
-		times  := try sqlite.query[Cutoff]( tx, 'SELECT datetime(''now'',''-90 days'') AS boundary' )
-		cutoff := try at( times, 0 )
-		try sqlite.execute( tx, 'INSERT INTO archive SELECT site,path,substr(created,1,7),sum(helpful),sum(1-helpful) FROM votes WHERE created <= :boundary GROUP BY site,path,substr(created,1,7) ON CONFLICT DO UPDATE SET up=up+excluded.up,down=down+excluded.down', cutoff )
-		try sqlite.execute( tx, 'DELETE FROM votes WHERE created <= :boundary', cutoff )
-		try tx.commit()
+		refreshed := updateDatabase( file, none )
+		if refreshed is Errors
+			return refreshed
 
 	action dashboard( request: http.Request ) returns http.Response or Errors
 		if request.path == '/dashboard/api/site' and request.method == 'POST'
@@ -141,7 +156,7 @@ resource Feedback
 				return http.text( 'Invalid site', http.BAD_REQUEST )
 			if not validRegistration( registration.origin, registration.question )
 				return http.text( 'Invalid origin or question', http.BAD_REQUEST )
-			saved := prepareSites( file, registration )
+			saved := updateDatabase( file, registration )
 			if saved is Errors
 				return saved
 			return http.text( 'Saved' )
@@ -253,24 +268,30 @@ test 'invalid database values fail during decoding'
 
 action help()
 	print( 'Usage: pagefeedback [options]' )
-	print( '       pagefeedback register-site --origin ORIGIN [--question QUESTION] [--database PATH]' )
 	print( '' )
 	print( '  --help             Show this help and exit. Use this flag alone.' )
 	print( '  --port PORT        Listen on 127.0.0.1, port 1 to 65535 (default: 8733)' )
 	print( '  --database PATH    Set the SQLite file (default: votes.sqlite3)' )
-	print( '  --origin ORIGIN    Set the website origin to register' )
-	print( '  --question QUESTION  Set a dashboard preset for the registered site' )
 	print( '' )
 	print( 'Use a space or = before a value. Leading zeros are decimal.' )
 	print( 'A final -- ends the options.' )
 	print( 'Relative paths and dashboard-origin use the working directory.' )
 	print( 'Example: pagefeedback --port 9000 --database ./data/feedback.sqlite3' )
+	print( 'To register a website, run pagefeedback register-site --help.' )
+
+
+action registerHelp()
+	print( 'Usage: pagefeedback register-site --origin ORIGIN [--question QUESTION] [--database PATH]' )
+	print( '' )
+	print( '  --origin ORIGIN      Set the website origin to register' )
+	print( '  --question QUESTION  Set a dashboard question preset' )
+	print( '  --database PATH      Set the SQLite file (default: votes.sqlite3)' )
 
 
 action registerSite( args: String[] ) returns ExitStatus or Errors
 	options := cli.parse[RegisterOptions]( args )
 	if options is Errors
-		print( 'Usage: pagefeedback register-site --origin ORIGIN [--question QUESTION] [--database PATH]' )
+		registerHelp()
 		return cli.USAGE
 	question := options.question
 	if question == '' and '--question' not in args and '--question=' not in args
@@ -281,12 +302,15 @@ action registerSite( args: String[] ) returns ExitStatus or Errors
 	registration := Registration
 		origin:   options.origin
 		question: options.question
-	id := try prepareSites( options.database, registration )
+	id := try updateDatabase( options.database, registration )
 	print( id )
 	return cli.SUCCESS
 
 
 action main( args: String[] ) returns ExitStatus or Errors
+	if args == ['register-site', '--help']
+		registerHelp()
+		return cli.SUCCESS
 	if '--help' in args
 		if count( args ) != 1
 			print( 'Use --help on its own.' )
@@ -310,9 +334,6 @@ action main( args: String[] ) returns ExitStatus or Errors
 
 	own feedback := Feedback
 		file: options.database
-	initialised := prepareSites( options.database, none )
-	if initialised is Errors
-		return initialised
 	try feedback.refresh()
 	own server := http.Server
 		port: options.port
