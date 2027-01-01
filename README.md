@@ -64,10 +64,10 @@ For a live site, first follow the [hosting requirements](#hosting-requirements).
 
 Choose a default question in the dashboard. **Was this useful to you?** works for feedback about a service. To use different wording on one embed, add `data-question` with up to 200 characters of plain text. Blank or longer values use the dashboard question.
 
-For a private page, set a fixed `data-path` label and add `referrerpolicy="no-referrer"` to the script tag. Use a literal label such as `/digest/:token` for every digest page. Keep private tokens out of the label. Only enable the embed once you have verified that the served widget supports `data-path`. Older scripts use the actual pathname.
+For a private page, set a fixed `data-path` label and add `referrerpolicy="no-referrer"` to the script tag. Use a literal label such as `/digest/:token` for every digest page. Keep private tokens out of the label. Only enable the embed once you have verified that the served widget supports `data-path`. Older scripts use the actual pathname. Replace `YOUR_SITE_ID` with the site ID from the dashboard snippet.
 
 ```html
-<script defer src="https://feedback.example.com/widget.js" data-site="1"
+<script defer src="https://feedback.example.com/widget.js" data-site="YOUR_SITE_ID"
         data-path="/digest/:token" data-question="Is this service useful to you?"
         referrerpolicy="no-referrer"></script>
 ```
