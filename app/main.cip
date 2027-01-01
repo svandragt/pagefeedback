@@ -88,12 +88,14 @@ function matches( request: http.Request, address: String ) returns Boolean
 	expected := http.parseOrigin( address )
 	if actual is Errors or actual is none or expected is Errors
 		return false
+
 	return actual == expected
 
 
 function score( helpful: Boolean ) returns Integer
 	if helpful
 		return 1
+
 	return 0
 
 
@@ -101,6 +103,7 @@ function existingOrigin( origin: String, sites: SiteOrigin[] ) returns String
 	parsed := http.parseOrigin( origin )
 	if parsed is Errors
 		return origin
+
 	for site in sites
 		candidate := http.parseOrigin( site.origin )
 		if candidate is not Errors and candidate == parsed
@@ -111,6 +114,7 @@ function existingOrigin( origin: String, sites: SiteOrigin[] ) returns String
 action updateDatabase( file: String, registration: Registration? ) returns String or Errors
 	own db := try sqlite.open( file )
 	own tx := try db.begin()
+
 	try sqlite.execute( tx, using 'sql/update-database-create-sites.sql' )
 	id := ''
 	if registration is not none
@@ -135,6 +139,7 @@ action updateDatabase( file: String, registration: Registration? ) returns Strin
 		try sqlite.execute( tx, using 'sql/update-database-insert-archive.sql', cutoff )
 		try sqlite.execute( tx, 'DELETE FROM votes WHERE created <= :boundary', cutoff )
 	try tx.commit()
+
 	return id
 
 
@@ -151,18 +156,22 @@ resource Feedback
 			address := try filesystem.readFile( 'dashboard-origin' )
 			if not matches( request, address )
 				return http.text( 'Forbidden', http.FORBIDDEN )
+
 			registration := json.parse[Registration]( request.body )
 			if registration is Errors
 				return http.text( 'Invalid site', http.BAD_REQUEST )
 			if not validRegistration( registration.origin, registration.question )
 				return http.text( 'Invalid origin or question', http.BAD_REQUEST )
+
 			saved := updateDatabase( file, registration )
 			if saved is Errors
 				return saved
+
 			return http.text( 'Saved' )
 		if request.path == '/dashboard/api/data' and request.method == 'GET'
 			own db := try sqlite.open( file )
 			own tx := try db.begin()
+
 			sites  := try sqlite.query[Site]( tx, 'SELECT id,origin,question,installed FROM sites ORDER BY rowid' )
 			votes  := try sqlite.query[Detail]( tx, using 'sql/dashboard-votes.sql' )
 			months := try sqlite.query[Month]( tx, using 'sql/dashboard-months.sql' )
@@ -172,6 +181,7 @@ resource Feedback
 				votes:     votes
 				months:    months
 			return http.json( report )
+
 		return http.text( 'Missing', http.NOT_FOUND )
 
 	action handle( request: http.Request ) returns http.Response or Errors
@@ -179,6 +189,7 @@ resource Feedback
 			return self.dashboard( request )
 		if request.path not in ['/v1/config', '/v1/vote', '/preflight']
 			return http.text( 'Missing', http.NOT_FOUND )
+
 		if request.path == '/preflight'
 			if request.method != 'GET'
 				return http.text( 'Forbidden', http.FORBIDDEN )
@@ -188,10 +199,12 @@ resource Feedback
 		ids := http.queryValues( request, 'site' )
 		if count( ids ) != 1
 			return http.text( 'Forbidden', http.FORBIDDEN )
+
 		key := Key
 			id: try at( ids, 0 )
 		own db := try sqlite.open( file )
 		own tx := try db.begin()
+
 		rows := try sqlite.query[Site]( tx, 'SELECT id,origin,question,installed FROM sites WHERE id=:id', key )
 		for site in rows
 			if not matches( request, site.origin )
@@ -200,9 +213,11 @@ resource Feedback
 				config := Config
 					question: site.question
 				return http.json( config )
+
 			vote := json.parse[Vote]( request.body )
 			if vote is Errors
 				return http.text( 'Invalid vote', http.BAD_REQUEST )
+
 			entry := Entry
 				site:    site.id
 				path:    vote.path
@@ -214,7 +229,9 @@ resource Feedback
 			change  := try at( changes, 0 )
 			if change.amount != 1
 				return http.text( 'Invalid edit', http.BAD_REQUEST )
+
 			try tx.commit()
+
 			result := Saved
 				saved: true
 			return http.json( result )
@@ -293,12 +310,14 @@ action registerSite( args: String[] ) returns ExitStatus or Errors
 	if options is Errors
 		registerHelp()
 		return cli.USAGE
+
 	question := options.question
 	if question == '' and '--question' not in args and '--question=' not in args
 		question = try at( questions(), 0 )
 	if not validRegistration( options.origin, question )
 		print( 'Invalid origin or question. Use a website origin and a dashboard question preset.' )
 		return cli.USAGE
+
 	registration := Registration
 		origin:   options.origin
 		question: options.question
@@ -315,6 +334,7 @@ action main( args: String[] ) returns ExitStatus or Errors
 		if count( args ) != 1
 			print( 'Use --help on its own.' )
 			return cli.USAGE
+
 		help()
 		return cli.SUCCESS
 
@@ -334,10 +354,13 @@ action main( args: String[] ) returns ExitStatus or Errors
 
 	own feedback := Feedback
 		file: options.database
+
 	try feedback.refresh()
 	own server := http.Server
 		port: options.port
 	own requests := server.connect( feedback, Feedback.handle )
 	own cleanup := server.everySeconds( 60, feedback, Feedback.refresh )
+
 	try server.serve()
+
 	return cli.SUCCESS
