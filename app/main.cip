@@ -111,28 +111,28 @@ function existingOrigin( origin: String, sites: SiteOrigin[] ) returns String
 action updateDatabase( file: String, registration: Registration? ) returns String or Errors
 	own db := try sqlite.open( file )
 	own tx := try db.begin()
-	try sqlite.execute( tx, 'CREATE TABLE IF NOT EXISTS sites (id TEXT PRIMARY KEY, origin TEXT NOT NULL UNIQUE, question TEXT NOT NULL, installed TEXT DEFAULT CURRENT_TIMESTAMP) STRICT' )
+	try sqlite.execute( tx, using 'sql/update-database-create-sites.sql' )
 	id := ''
 	if registration is not none
 		requested := SiteOrigin
 			origin: registration.origin
-		sites  := try sqlite.query[SiteOrigin]( tx, 'SELECT origin FROM sites ORDER BY (origin=:origin) DESC,rowid', requested )
+		sites  := try sqlite.query[SiteOrigin]( tx, using 'sql/update-database-sites.sql', requested )
 		origin := SiteOrigin
 			origin: existingOrigin( registration.origin, sites )
 		values := SiteWrite
 			origin:   origin.origin
 			question: registration.question
 			fallback: try at( questions(), 0 )
-		try sqlite.execute( tx, 'INSERT INTO sites(id,origin,question) SELECT CAST(coalesce(max(rowid),0)+1 AS TEXT),:origin,coalesce(nullif(:question,''''),:fallback) FROM sites WHERE true ON CONFLICT(origin) DO UPDATE SET question=coalesce(nullif(:question,''''),sites.question)', values )
+		try sqlite.execute( tx, using 'sql/update-database-insert-sites.sql', values )
 		rows := try sqlite.query[Key]( tx, 'SELECT id FROM sites WHERE origin=:origin', origin )
 		site := try at( rows, 0 )
 		id    = site.id
 	else
-		try sqlite.execute( tx, 'CREATE TABLE IF NOT EXISTS votes (site TEXT, path TEXT, receipt TEXT UNIQUE, helpful INTEGER, reason TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP) STRICT' )
-		try sqlite.execute( tx, 'CREATE TABLE IF NOT EXISTS archive (site TEXT, path TEXT, month TEXT, up INTEGER, down INTEGER, PRIMARY KEY(site,path,month)) STRICT' )
+		try sqlite.execute( tx, using 'sql/update-database-create-votes.sql' )
+		try sqlite.execute( tx, using 'sql/update-database-create-archive.sql' )
 		times  := try sqlite.query[Cutoff]( tx, 'SELECT datetime(''now'',''-90 days'') AS boundary' )
 		cutoff := try at( times, 0 )
-		try sqlite.execute( tx, 'INSERT INTO archive SELECT site,path,substr(created,1,7),sum(helpful),sum(1-helpful) FROM votes WHERE created <= :boundary GROUP BY site,path,substr(created,1,7) ON CONFLICT DO UPDATE SET up=up+excluded.up,down=down+excluded.down', cutoff )
+		try sqlite.execute( tx, using 'sql/update-database-insert-archive.sql', cutoff )
 		try sqlite.execute( tx, 'DELETE FROM votes WHERE created <= :boundary', cutoff )
 	try tx.commit()
 	return id
@@ -164,8 +164,8 @@ resource Feedback
 			own db := try sqlite.open( file )
 			own tx := try db.begin()
 			sites  := try sqlite.query[Site]( tx, 'SELECT id,origin,question,installed FROM sites ORDER BY rowid' )
-			votes  := try sqlite.query[Detail]( tx, 'SELECT site,path,helpful,reason,created FROM votes WHERE created>datetime(''now'',''-90 days'') ORDER BY created DESC,rowid DESC' )
-			months := try sqlite.query[Month]( tx, 'SELECT site,path,month,up,down FROM archive UNION ALL SELECT site,path,substr(created,1,7) AS month,sum(helpful) AS up,sum(1-helpful) AS down FROM votes GROUP BY site,path,substr(created,1,7)' )
+			votes  := try sqlite.query[Detail]( tx, using 'sql/dashboard-votes.sql' )
+			months := try sqlite.query[Month]( tx, using 'sql/dashboard-months.sql' )
 			report := Report
 				questions: questions()
 				sites:     sites
@@ -209,7 +209,7 @@ resource Feedback
 				receipt: vote.receipt
 				helpful: score( vote.helpful )
 				reason:  vote.reason
-			try sqlite.execute( tx, 'INSERT INTO votes(site,path,receipt,helpful,reason) SELECT :site,:path,:receipt,:helpful,:reason WHERE (:reason='''' OR EXISTS (SELECT 1 FROM votes WHERE receipt=:receipt)) AND length(:path)<=4096 AND :path LIKE ''/%'' AND instr(:path,''?'')=0 AND instr(:path,''#'')=0 AND length(:receipt)=36 AND length(CAST(:receipt AS BLOB))=36 AND instr(:receipt,char(0))=0 AND length(:reason)<=1000 AND instr(:reason,char(0))=0 AND instr(:path,char(0))=0 ON CONFLICT(receipt) DO UPDATE SET helpful=:helpful,reason=CASE WHEN helpful=:helpful AND :reason='''' THEN reason ELSE :reason END WHERE site=:site AND path=:path AND (helpful=:helpful OR :reason='''') AND created>datetime(''now'',''-90 days'')', entry )
+			try sqlite.execute( tx, using 'sql/handle-insert-votes.sql', entry )
 			changes := try sqlite.query[Change]( tx, 'SELECT changes() AS amount' )
 			change  := try at( changes, 0 )
 			if change.amount != 1

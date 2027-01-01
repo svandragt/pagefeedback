@@ -22,7 +22,7 @@ From the Pagefeedback repository root, run these commands.
 
 ```sh
 cd app
-cip fmt --check
+cip fmt --idiomatic --check
 cip check
 cip lint
 cip test
@@ -50,6 +50,8 @@ Continue with [step 3 of the local example](../README.md#3-start-the-local-proxy
 ```
 
 ## Build the Linux executable
+
+Include the whole `app/` directory when you build. Cip reads the queries in `app/sql/` at build time. The executable runs without those files.
 
 Install Go 1.25 or later, a C compiler and SQLite development headers. From the repository root, run these commands.
 
