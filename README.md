@@ -89,6 +89,20 @@ Use a file path in an existing directory. Pagefeedback rejects SQLite URIs start
 
 If you change the port, update all three `proxy_pass` targets in your own copy of `tests/nginx.conf` and reload nginx. The local example and tests use the default port.
 
+## Register a site from a deploy script
+
+Run `register-site` on the server with the website's origin and the database path that Pagefeedback uses. The command can run before the server starts. It prints the site ID to standard output.
+
+```sh
+site_id=$(./pagefeedback register-site --origin https://example.com --database ./votes.sqlite3) || exit 1
+```
+
+Use the captured ID for the widget's `data-site` attribute. Run the command as a user who can write to the database and its directory. It uses `votes.sqlite3` in the current directory if you omit `--database`.
+
+Registering the same origin again keeps its site ID and votes. To change the question, add `--question 'Was this clear?'` using one of the dashboard presets. Without `--question`, a new site uses “Was this page helpful?” and an existing site keeps its question.
+
+If SQLite reports that the database is busy, retry after the other write finishes.
+
 ## Hosting requirements
 
 The local example uses HTTP and test credentials. Before you go live, check the following settings on a test server.

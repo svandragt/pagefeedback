@@ -17,11 +17,23 @@
     editing = !selected
   }
 
+  function matchesOrigin(site, address) {
+    try {
+      return new URL(site.origin).origin === address
+    } catch {
+      return false
+    }
+  }
+
   async function load(selectedOrigin) {
     const response = await fetch('./api/data')
     if (!response.ok) throw Error('Could not load feedback.')
     data = await response.json()
-    select(data.sites.find(item => item.origin === selectedOrigin) ?? data.sites[0])
+    let selected = data.sites.find(item => item.origin === selectedOrigin)
+    if (!selected && selectedOrigin) {
+      selected = data.sites.find(item => matchesOrigin(item, selectedOrigin))
+    }
+    select(selected ?? data.sites[0])
   }
 
   onMount(() => {

@@ -2,7 +2,7 @@
 name = "pagefeedback"
 
 [toolchain]
-revision = "9e901c50f818bb8a7dac1eb849f27116fbf94b75"
+revision = "0f82306b841a24f64c1b1fde3387c3af4c845f1e"
 
 [build]
 sqlite = true
