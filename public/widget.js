@@ -1,7 +1,11 @@
 ;(async () => {
   const script = document.currentScript
   const site = script.dataset.site
-  const path = location.pathname
+  const override = script.dataset.path
+  if (override !== undefined &&
+      (!override.startsWith('/') || /[?#\0]/.test(override) || [...override].length > 4096)) return
+  const path = override ?? location.pathname
+  const question = script.dataset.question?.trim()
   const key = JSON.stringify(['pagefeedback', script.src, site, path])
   const post = async (route, body) => {
     const url = new URL('/v1/' + route, script.src)
@@ -67,7 +71,9 @@
   }
   host.hidden = true
   try {
-    root.querySelector('strong').textContent = (await post('config', {})).question
+    const config = await post('config', {})
+    root.querySelector('strong').textContent = question && [...question].length <= 200
+      ? question : config.question
   } catch { return }
   thumbs.forEach((button, index) => button.onclick = () => {
     if (state.helpful === (index === 0)) form.hidden = false

@@ -1,0 +1,14 @@
+<!doctype html>
+<title>Widget override test</title>
+<body>
+<script>
+  const widget = document.createElement('script')
+  widget.src = 'http://127.0.0.1:18733/widget.js'
+  widget.referrerPolicy = 'no-referrer'
+  widget.dataset.site = '1'
+  const params = new URLSearchParams(location.search)
+  for (const attribute of ['path', 'question']) {
+    if (params.has(attribute)) widget.dataset[attribute] = params.get(attribute)
+  }
+  document.body.append(widget)
+</script>

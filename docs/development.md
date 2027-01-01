@@ -82,6 +82,7 @@ node tests/periods.mjs
 node tests/api.cjs
 node tests/homepage.cjs
 node tests/browser.cjs
+node tests/widget.cjs
 node tests/rankings.cjs
 sqlite3 .local/votes.sqlite3 < tests/retention.sql
 ```
