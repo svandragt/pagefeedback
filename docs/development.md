@@ -83,6 +83,7 @@ npx --no-install playwright-core install chromium
 node tests/periods.mjs
 node tests/api.cjs
 node tests/homepage.cjs
+node tests/dashboard-registration.cjs
 node tests/browser.cjs
 node tests/widget.cjs
 node tests/rankings.cjs
