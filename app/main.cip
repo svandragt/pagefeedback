@@ -51,6 +51,10 @@ type Key
 	public id: String
 
 
+type SiteQuery
+	public site: String
+
+
 type Vote
 	public path: String
 	public receipt: String
@@ -196,16 +200,14 @@ resource Feedback
 		else
 			if request.method != 'POST'
 				return http.text( 'Forbidden', http.FORBIDDEN )
-		ids := http.queryValues( request, 'site' )
-		if count( ids ) != 1
+		query := http.extractQuery[SiteQuery]( request )
+		if query is Errors
 			return http.text( 'Forbidden', http.FORBIDDEN )
 
-		key := Key
-			id: try at( ids, 0 )
 		own db := try sqlite.open( file )
 		own tx := try db.begin()
 
-		rows := try sqlite.query[Site]( tx, 'SELECT id,origin,question,installed FROM sites WHERE id=:id', key )
+		rows := try sqlite.query[Site]( tx, 'SELECT id,origin,question,installed FROM sites WHERE id=:site', query )
 		for site in rows
 			if not matches( request, site.origin )
 				return http.text( 'Forbidden', http.FORBIDDEN )

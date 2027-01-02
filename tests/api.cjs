@@ -11,12 +11,30 @@ async function send(body, expected, site='1') {
   })
   assert.equal(res.status,expected,JSON.stringify(body))
 }
+async function checkSiteQuery() {
+  for (const [query, expected] of [
+    ['',403], ['other=1',403], ['site',403], ['site=',403], ['site=unknown',403],
+    ['site=1&site=1',403], ['site=1&%73ite=1',403],
+    ['site=1',200], ['%73ite=%31',200], ['site=1&other=ignored',200]
+  ]) {
+    for (const [endpoint, method] of [
+      ['config','POST'], ['config','OPTIONS'], ['vote','OPTIONS']
+    ]) {
+      const res = await fetch(base+'/v1/'+endpoint+'?'+query,{
+        method, headers:{Origin:origin,'Content-Type':'application/json'},
+        body: method === 'POST' ? '{}' : undefined
+      })
+      assert.equal(res.status,expected,`${method} ${endpoint}?${query}`)
+    }
+  }
+}
 async function run() {
   const auth = 'Basic '+Buffer.from('owner:local-test').toString('base64')
   const denied = await fetch(base+'/dashboard/api/site',{method:'POST',
     headers:{Authorization:auth,Origin:origin,'Content-Type':'application/json'},body:'{}'})
   assert.equal(denied.status,403)
   assert.equal(sql("SELECT origin FROM sites WHERE id='1'"),origin)
+  await checkSiteQuery()
   await send({...vote,receipt:randomUUID()+String.fromCharCode(0)+'suffix'},400)
   await send(vote,403,'1&site=1')
   await send({...vote,reason:'orphan'},400)
